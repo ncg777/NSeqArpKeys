@@ -228,7 +228,7 @@ runs this packaging script on Windows, Linux, and macOS. Every run uploads the
 three ZIPs as workflow artifacts. Generated `build/`, `dist/`, and `release/`
 folders are ignored by Git. The Windows PowerShell packager also reads the
 CMake build output (default `build/`, overridable with `-BuildDirectory`).
-Pushing a `v1.6.0` tag publishes the archives as a
+Pushing a `v1.6.1` tag publishes the archives as a
 GitHub release after all three builds succeed.
 
 ## Repository map
@@ -309,6 +309,13 @@ Third-party components retain their own license terms, including
 bundled SDKs and dependencies, and the BSD-3-Clause CSV parser in
 [Source/csv.h](Source/csv.h). The MIT license does not replace those terms.
 
+
+## Version 1.6.1
+
+Time Warp shows the selected preset's formula. Select and copy it into Custom
+expression to edit it, or switch back to Custom to recover your previous formula.
+Simultaneous hits on the same channel and pitch now produce one MIDI attack.
+See the [1.6.1 release notes](docs/release-notes-1.6.1.md).
 
 ## Version 1.6.0 time warp and combined ranges
 

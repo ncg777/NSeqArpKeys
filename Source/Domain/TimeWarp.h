@@ -31,6 +31,7 @@ struct Curve
 {
     const char* name;
     const char* group;
+    const char* formula;
     std::function<double(double)> function;
 };
 

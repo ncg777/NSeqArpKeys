@@ -170,6 +170,63 @@ void testStop(Stop stop, bool rhythmic)
     }
 }
 
+void testWarpedKeyUp()
+{
+    NSeqArpKeysAudioProcessor processor;
+    processor.prepareToPlay(48000, 257);
+    processor.setLatchEnabled(false);
+    juce::AudioBuffer<float> audio(2, 257), empty(2, 0);
+    juce::MidiBuffer midi;
+    Receiver receiver;
+    auto process = [&]
+    {
+        processor.processBlock(audio, midi);
+        receiver.consume(midi);
+        midi.clear();
+    };
+    for (const auto& curve : TimeWarp::curves())
+        for (bool lengths : { false, true })
+        {
+            auto pattern = overlappingPattern(lengths);
+            pattern.timeWarp.enabled = true;
+            pattern.timeWarp.curve = curve.name;
+            pattern.timeWarp.noteLengths = lengths;
+            pattern.timeWarp.quantize = 1;
+            pattern.subdivision = 16;
+            processor.setAssignmentForKey(60, pattern);
+            midi.addEvent(juce::MidiMessage::noteOn(1, 60, (juce::uint8) 100), 13);
+            const auto before = receiver.onsets;
+            for (int block = 0; block < 51; ++block) process();
+            require(receiver.onsets > before, "Warped pattern never started");
+            midi.addEvent(juce::MidiMessage::noteOff(1, 60), lengths ? 256 : 0);
+            if (!lengths)
+            {
+                processor.processBlock(empty, midi);
+                require(midi.isEmpty(), "Zero-length callback leaked the input release");
+            }
+            process();
+            require(!processor.isKeySounding(60) && receiver.sounding() == 0,
+                    "Warped release left a pattern or receiver voice active");
+            process();
+            require(receiver.sounding() == 0, "Warped note restarted after key-up");
+        }
+
+    auto collapsed = overlappingPattern(true);
+    collapsed.timeWarp.enabled = true;
+    collapsed.timeWarp.curve = "custom";
+    collapsed.timeWarp.expression = "0";
+    collapsed.timeWarp.noteLengths = false;
+    processor.setAssignmentForKey(60, collapsed);
+    const auto before = receiver.onsets;
+    midi.addEvent(juce::MidiMessage::noteOn(1, 60, (juce::uint8) 100), 0);
+    process();
+    require(receiver.onsets == before + 1, "Collapsed drum hits retriggered at one sample");
+    midi.addEvent(juce::MidiMessage::noteOff(1, 60), 0);
+    processor.processBlock(empty, midi);
+    process();
+    require(receiver.sounding() == 0, "Empty callback lost the collapsed pitch release");
+}
+
 void testSharedPitchAndReplacement()
 {
     NSeqArpKeysAudioProcessor processor;
@@ -217,6 +274,7 @@ int main()
                                Stop::allNotesOff, Stop::allSoundOff, Stop::transport,
                                Stop::reset, Stop::release, Stop::prepare })
                 testStop(stop, rhythmic);
+        testWarpedKeyUp();
         testSharedPitchAndReplacement();
     }
     catch (const std::exception& error)

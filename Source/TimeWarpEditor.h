@@ -60,7 +60,12 @@ public:
         expression.setInputRestrictions(512);
         expression.setComponentID("time-warp-expression");
         expression.setTooltip("T, PI, E; + - * / % ^; sin/cos/tan, asin/acos/atan, sqrt, pow, abs, min/max, floor/ceil/round, integer, exp/log/sign, seq, wform, stowform, saw_wform, revsaw_wform, triangle_wform. Optional Y = prefix. Examples: T^2 or T + sin(2*PI*T)/8.");
-        expression.onTextChange = [this] { changed(); };
+        expression.onTextChange = [this]
+        {
+            if (expression.isReadOnly()) return;
+            customExpression = expression.getText();
+            changed();
+        };
         setSettings({});
     }
 
@@ -78,7 +83,7 @@ public:
         repeats.setValue(settings.repeats, juce::dontSendNotification);
         const int divisions[] { 0, 1, 2, 4, 8 };
         for (int i = 0; i < 5; ++i) if (settings.quantize == divisions[i]) quantize.setSelectedId(i + 1, juce::dontSendNotification);
-        expression.setText(settings.expression, false);
+        customExpression = settings.expression;
         update(settings);
     }
 
@@ -136,7 +141,7 @@ private:
         settings.enabled = enabled.getToggleState(); settings.noteLengths = lengths.getToggleState();
         const auto index = curve.getSelectedId() - 1;
         settings.curve = index >= 0 && index < static_cast<int>(TimeWarp::curves().size()) ? TimeWarp::curves()[static_cast<size_t>(index)].name : "custom";
-        settings.expression = expression.getText().toStdString();
+        settings.expression = customExpression.toStdString();
         settings.amount = amount.getValue(); settings.repeats = static_cast<int>(repeats.getValue());
         const int divisions[] { 0, 1, 2, 4, 8 };
         settings.quantize = divisions[juce::jlimit(0, 4, quantize.getSelectedId() - 1)];
@@ -148,7 +153,14 @@ private:
         preview.mix = settings.enabled ? settings.amount / 100 : 0;
         preview.repaint();
         const bool custom = settings.curve == "custom";
-        expression.setEnabled(custom);
+        expression.setReadOnly(!custom);
+        const auto formula = custom ? customExpression
+                                    : juce::String(TimeWarp::curves()[static_cast<size_t>(curve.getSelectedId() - 1)].formula);
+        if (expression.getText() != formula)
+        {
+            expression.setText(formula, false);
+            expression.setCaretPosition(0);
+        }
         const bool valid = preview.resolution.error.empty();
         if (valid) expression.removeColour(juce::TextEditor::outlineColourId);
         else expression.setColour(juce::TextEditor::outlineColourId, juce::Colours::orangered);
@@ -167,6 +179,7 @@ private:
     juce::ToggleButton enabled, lengths;
     juce::ComboBox curve, quantize;
     juce::Slider amount, repeats;
+    juce::String customExpression { "T" };
     juce::TextEditor expression;
     juce::Label curveLabel, amountLabel, repeatsLabel, quantizeLabel, expressionLabel, status;
 };
