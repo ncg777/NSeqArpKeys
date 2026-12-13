@@ -110,6 +110,7 @@ private:
     PatternScheduler m_scheduler;
     // Lifecycle callbacks have no host MIDI buffer; flush on the next callback.
     juce::MidiBuffer m_deferredNoteOffs;
+    juce::MidiBuffer m_deferredTriggers;
     bool m_transportWasPlaying = false;
     juce::Synthesiser m_previewSynth;
     std::atomic<bool> m_previewSoundEnabled { true };

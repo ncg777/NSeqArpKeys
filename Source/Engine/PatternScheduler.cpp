@@ -212,6 +212,11 @@ void PatternScheduler::processBlock(juce::MidiBuffer& midiMessages,
         return a.on && !b.on;
     });
 
+    if (events.empty()) return;
+
+    // Folded or quantized steps can converge on one channel/pitch at
+    // the same sample. Keep every gate but send only one attack there.
+    std::array<std::array<int, 128>, 16> lastAttackPlusOne {};
     for (const auto& event : events)
     {
         auto& pat = m_activePatterns.at(event.key);
@@ -219,15 +224,20 @@ void PatternScheduler::processBlock(juce::MidiBuffer& midiMessages,
             static_cast<int>(event.time));
         if (event.on)
         {
-            // MIDI receivers may stack repeated note-ons. Keep exactly one
-            // wire-level note per channel/pitch, while retaining all logical
-            // owners so an older gate or another key cannot end it early.
-            if (m_outputNoteCounts[static_cast<size_t>(pat.channel - 1)][static_cast<size_t>(event.note)] > 0)
-                midiMessages.addEvent(juce::MidiMessage::noteOff(pat.channel, event.note), sampleAt);
-            midiMessages.addEvent(juce::MidiMessage::noteOn(pat.channel, event.note,
-                static_cast<juce::uint8>(event.velocity)), sampleAt);
-            ++pat.activeNoteCounts[static_cast<size_t>(event.note)];
-            ++m_outputNoteCounts[static_cast<size_t>(pat.channel - 1)][static_cast<size_t>(event.note)];
+            const auto channel = static_cast<size_t>(pat.channel - 1);
+            const auto pitch = static_cast<size_t>(event.note);
+            auto& owners = m_outputNoteCounts[channel][pitch];
+            auto& lastAttack = lastAttackPlusOne[channel][pitch];
+            if (owners == 0 || lastAttack != sampleAt + 1)
+            {
+                if (owners > 0)
+                    midiMessages.addEvent(juce::MidiMessage::noteOff(pat.channel, event.note), sampleAt);
+                midiMessages.addEvent(juce::MidiMessage::noteOn(pat.channel, event.note,
+                    static_cast<juce::uint8>(event.velocity)), sampleAt);
+                lastAttack = sampleAt + 1;
+            }
+            ++pat.activeNoteCounts[pitch];
+            ++owners;
         }
         else
         {

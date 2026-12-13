@@ -144,6 +144,7 @@ void NSeqArpKeysAudioProcessor::releaseResources()
 
 void NSeqArpKeysAudioProcessor::reset()
 {
+    m_deferredTriggers.clear();
     m_scheduler.stopAll(m_deferredNoteOffs);
     m_previewSynth.allNotesOff(0, false);
     m_transportWasPlaying = false;
@@ -172,8 +173,21 @@ void NSeqArpKeysAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer,
                                              juce::MidiBuffer& midiMessages)
 {
     buffer.clear();
+    // A host may deliver key-up in a callback with no output samples.
+    // Keep input order across empty callbacks, before the next block's events.
     if (buffer.getNumSamples() == 0)
+    {
+        for (const auto metadata : midiMessages)
+            m_deferredTriggers.addEvent(metadata.getMessage(), 0);
+        midiMessages.clear();
         return;
+    }
+    if (!m_deferredTriggers.isEmpty())
+    {
+        m_deferredTriggers.addEvents(midiMessages, 0, -1, 0);
+        midiMessages.swapWith(m_deferredTriggers);
+        m_deferredTriggers.clear();
+    }
 
     std::set<int> stopKeys;
     std::unique_ptr<std::pair<int, KeyAssignment>> audition;

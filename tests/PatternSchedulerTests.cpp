@@ -157,9 +157,8 @@ int main()
         scheduler.triggerKey(swapKeys ? 61 : 60, shortNote, 60.0, 4, 1, trigger);
         scheduler.triggerKey(swapKeys ? 60 : 61, longNote, 60.0, 4, 1, trigger);
         const auto shared = process(scheduler, 2);
-        require(shared.size() == 4 && shared[0].on && !shared[1].on && shared[2].on
-                && shared[1].sample == 0 && shared[2].sample == 0
-                && !shared[3].on && shared[3].sample == 1500,
+        require(shared.size() == 2 && shared[0].on && shared[0].sample == 0
+                && !shared[1].on && shared[1].sample == 1500,
                 "Shared-pitch ownership must follow event time across all keys");
     }
 

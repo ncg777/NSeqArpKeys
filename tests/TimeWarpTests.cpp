@@ -18,6 +18,17 @@ void testTimeWarp()
 {
     using namespace TimeWarp;
     check(curves().size() == warpFixtures.size(), "GateRunner curve library is incomplete");
+    for (const auto& curve : curves())
+    {
+        const auto displayed = compileExpression(curve.formula);
+        check(displayed.error.empty(), "Preset formula cannot be compiled");
+        for (int i = 0; i <= 512; ++i)
+        {
+            const double t = i / 512.0;
+            if (!near(displayed.function(t), curve.function(t)))
+                throw std::runtime_error(std::string("Incorrect displayed formula for ") + curve.name);
+        }
+    }
     for (const auto& fixture : warpFixtures)
     {
         Settings settings; settings.curve = fixture.name;

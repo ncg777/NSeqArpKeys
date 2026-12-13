@@ -275,19 +275,19 @@ int runTests(int argc, char** argv)
     audio.setSize(2, 100);
     midi.clear();
     midi.addEvent(juce::MidiMessage::noteOn(1, 60, static_cast<juce::uint8>(127)), 0);
-    midi.addEvent(juce::MidiMessage::noteOn(1, 61, static_cast<juce::uint8>(127)), 0);
+    midi.addEvent(juce::MidiMessage::noteOn(1, 61, static_cast<juce::uint8>(127)), 20); // Stagger unisons so both phases remain observable.
     linkedPlayback.processBlock(audio, midi);
     linkedBeat.subdivision = 2;
     linkedPlayback.setAssignmentForKey(60, linkedBeat);
     midi.clear();
-    audio.setSize(2, 201);
+    audio.setSize(2, 211);
     linkedPlayback.processBlock(audio, midi);
     int linkedOnsets = 0;
     for (const auto event : midi)
         if (event.getMessage().isNoteOn())
         {
             ++linkedOnsets;
-            require(event.samplePosition == 200, "A linked timing edit restarted a follower");
+            require(event.samplePosition == (linkedOnsets == 1 ? 200 : 210), "A linked timing edit restarted a follower");
         }
     require(linkedOnsets == 2, "Linked timing did not preserve both phases");
     linkedBeat.name = "Edited before Stop";
@@ -395,6 +395,13 @@ int runTests(int argc, char** argv)
         warpEnabled->setToggleState(true, juce::dontSendNotification); warpEnabled->onClick();
         require(processor.getAssignmentForKey(60).timeWarp.expression == "T^3"
                 && processor.getAssignmentForKey(60).timeWarp.enabled, "Time warp editor did not update assignment");
+        warpCurve->setSelectedId(2, juce::sendNotificationSync);
+        require(warpExpression->isReadOnly() && warpExpression->getText() == "1-T"
+                && processor.getAssignmentForKey(60).timeWarp.expression == "T^3",
+                "Preset must show its own formula and preserve the custom draft");
+        warpCurve->setSelectedId(warpCurve->getNumItems(), juce::sendNotificationSync);
+        require(!warpExpression->isReadOnly() && warpExpression->getText() == "T^3",
+                "Returning to Custom lost the editable expression");
         const auto lastValidWarp = processor.getAssignmentForKey(60).timeWarp;
         warpExpression->setText("sin(", false); warpExpression->onTextChange();
         require(processor.getAssignmentForKey(60).timeWarp == lastValidWarp, "Invalid expression replaced the last valid playing warp");
